@@ -29,12 +29,15 @@ x-airflow-common: &airflow-common
     AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__OPENMETADATA_AIRFLOW_APIS__DAG_GENERATED_CONFIGS: "/opt/airflow/dag_generated_configs"
   volumes:
     - ./dags:/opt/airflow/dags
     - ./dag_generated_configs:/opt/airflow/dag_generated_configs
     - ./data:/opt/airflow/data
     - ./logs:/opt/airflow/logs
-    - ./datalake:/opt/airflow/datalake    
+    - ./datalake:/opt/airflow/datalake
+  networks:
+    - datalake    
   depends_on:
     psql-db:
       condition: service_healthy    
@@ -119,6 +122,9 @@ services:
       networks:
         - datalake
 
+  # ---------------------------------------------------------------------------
+  # OpenSearch (indexation et recherche OpenMetadata)
+  # ---------------------------------------------------------------------------
   opensearch:
     image: opensearchproject/opensearch:2.19.0
     container_name: opensearch
@@ -285,10 +291,11 @@ services:
     depends_on:
       psql-db:
         condition: service_healthy      
-    restart: on-failure
-    networks:
-      - datalake
+    restart: on-failure    
 
+  # ---------------------------------------------------------------------------
+  # Webserver Airflow métier
+  # ---------------------------------------------------------------------------
   airflow-webserver:
     <<: *airflow-common    
     container_name: airflow-webserver
@@ -307,10 +314,11 @@ services:
       interval: 10s
       timeout: 10s
       retries: 5
-      start_period: 60s
-    networks:
-      - datalake
+      start_period: 60s    
   
+  # ---------------------------------------------------------------------------
+  # Scheduler Airflow métier
+  # ---------------------------------------------------------------------------
   airflow-scheduler:
     <<: *airflow-common
     container_name: airflow-scheduler
@@ -320,9 +328,7 @@ services:
         condition: service_healthy
       airflow-init:
         condition: service_completed_successfully
-    restart: unless-stopped
-    networks:
-      - datalake
+    restart: unless-stopped    
 
 volumes:
   postgres_data:
